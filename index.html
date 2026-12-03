@@ -2300,7 +2300,7 @@ ol.rg-vis{list-style:none;padding:0}
     </div>
     <datalist id="listaEst"></datalist>
     <datalist id="todos"></datalist>
-    <div class="creditos"><b class="versao" id="versao">Versão 49 · app · 24/11/2026</b> <span id="origem" class="og"></span> Fonte: planilha IGAM – Estações observadores v2. Malhas e sedes: IBGE (lista de sedes via municipios-brasil, licença MIT). Rotas: OSRM com dados © OpenStreetMap. Alterações ficam salvas no aparelho e, com a conta da equipe, na nuvem. Botão direito no mapa (ou toque longo) registra hospedagem ou parada no ponto exato.</div>
+    <div class="creditos"><b class="versao" id="versao">Versão 50 · app · 03/12/2026</b> <span id="origem" class="og"></span> Fonte: planilha IGAM – Estações observadores v2. Malhas e sedes: IBGE (lista de sedes via municipios-brasil, licença MIT). Rotas: OSRM com dados © OpenStreetMap. Alterações ficam salvas no aparelho e, com a conta da equipe, na nuvem. Botão direito no mapa (ou toque longo) registra hospedagem ou parada no ponto exato.</div>
   </aside>
   <main id="mapa" aria-label="Mapa da rota"></main>
 </div>
@@ -4912,7 +4912,7 @@ RC.trj = TRJ;
 /* ---------- mesclagem: cada estação e cada registro (hospedagem, parada, gasto) fica com a versão alterada por
    último (carimbo _t gravado pelo app a cada alteração); fotos de uma mesma estação se somam; exclusões valem. ---------- */
 const J = v => JSON.stringify(v === undefined ? null : v);
-const CAMPOS_PARADA = ['visita', 'extra', 'nota', 'feito', 'fts', 'relato', 'sit', 'fixo', 'fotos', '_t'];
+const CAMPOS_PARADA = ['visita', 'extra', 'nota', 'feito', 'fts', 'por', 'relato', 'sit', 'fixo', 'fotos', '_t'];
 function mesclar(loc, rem){
   const locNovo = (loc.mod || 0) >= (rem.mod || 0);
   const est = JSON.parse(JSON.stringify(locNovo ? loc : rem));
@@ -5533,10 +5533,10 @@ function normaliza(s){
   const visto = new Set(), ok = x => x && EST[x.id] && !visto.has(x.id) && visto.add(x.id);
   s.cfg = {...DEF_CFG, ...(s.cfg || {})};
   s.etapas = (s.etapas || []).map(e => ({id:e.id || 'e' + uid(), nome:e.nome || 'Etapa', cor:e.cor || CORES[0], inicio:e.inicio || '', dias:e.dias || null,
-    stops:(e.stops || []).filter(ok).map(x => ({id:x.id, visita:x.visita ?? null, extra: x.extra > 0 ? +x.extra : null, nota:x.nota || '', feito:x.feito || null, fts:x.feito ? (+x.fts || 0) : 0, relato:x.relato || '', sit:x.sit || '', fixo:!!x.fixo, _t:x._t || 0, fotos: Array.isArray(x.fotos) ? x.fotos.filter(f => f && f.id && isFinite(f.lat)) : []})),
+    stops:(e.stops || []).filter(ok).map(x => ({id:x.id, visita:x.visita ?? null, extra: x.extra > 0 ? +x.extra : null, nota:x.nota || '', feito:x.feito || null, fts:x.feito ? (+x.fts || 0) : 0, por:x.feito ? (x.por || '') : '', relato:x.relato || '', sit:x.sit || '', fixo:!!x.fixo, _t:x._t || 0, fotos: Array.isArray(x.fotos) ? x.fotos.filter(f => f && f.id && isFinite(f.lat)) : []})),
     pern:Object.fromEntries(Object.entries(e.pern || {}).filter(([k, v]) => EST[k] && MUN[v])), ordem: e.ordem === 'manual' ? 'manual' : 'auto'}));
   s.vista = s.vista === 'mun' ? 'mun' : 'est';
-  s.pool = (s.pool || []).filter(ok).map(x => ({id:x.id, visita:x.visita ?? null, extra: x.extra > 0 ? +x.extra : null, nota:x.nota || '', feito:x.feito || null, fts:x.feito ? (+x.fts || 0) : 0, relato:x.relato || '', sit:x.sit || '', fixo:!!x.fixo, _t:x._t || 0, fotos: Array.isArray(x.fotos) ? x.fotos.filter(f => f && f.id && isFinite(f.lat)) : []}));
+  s.pool = (s.pool || []).filter(ok).map(x => ({id:x.id, visita:x.visita ?? null, extra: x.extra > 0 ? +x.extra : null, nota:x.nota || '', feito:x.feito || null, fts:x.feito ? (+x.fts || 0) : 0, por:x.feito ? (x.por || '') : '', relato:x.relato || '', sit:x.sit || '', fixo:!!x.fixo, _t:x._t || 0, fotos: Array.isArray(x.fotos) ? x.fotos.filter(f => f && f.id && isFinite(f.lat)) : []}));
   /* versão anterior: as duas estações de uma mesma linha do Anexo eram um só ponto; a segunda entra logo depois da primeira */
   const irma = lst => { for (let i = lst.length - 1; i >= 0; i--){ const b = lst[i].id + 'b'; if (EST[b] && !visto.has(b)){ visto.add(b); lst.splice(i + 1, 0, {...novaStop(b), fixo: lst[i].fixo}); s.migrouPares = (s.migrouPares || 0) + 1; } } };
   s.etapas.forEach(e => irma(e.stops)); irma(s.pool);
@@ -5567,7 +5567,7 @@ let avisouCheio = false;
 /* Carimbo de tempo por estação e por registro: permite juntar, sem perder nada, alterações feitas ao mesmo tempo
    em aparelhos diferentes (cada estação/registro fica com a versão alterada por último). */
 let ANT = null;
-const chaveParada = x => JSON.stringify([x.visita ?? null, x.extra ?? null, x.nota || '', x.feito || null, x.fts || 0, x.relato || '', x.sit || '', !!x.fixo, (x.fotos || []).map(f => f.id + '|' + (f.legenda || ''))]);
+const chaveParada = x => JSON.stringify([x.visita ?? null, x.extra ?? null, x.nota || '', x.feito || null, x.fts || 0, x.por || '', x.relato || '', x.sit || '', !!x.fixo, (x.fotos || []).map(f => f.id + '|' + (f.legenda || ''))]);
 const SITUACOES = {ok:'Funcionando', manut:'Precisa de manutenção', acesso:'Sem acesso / não encontrada'};
 const chaveApoio = a => { const {_t, ...r} = a; return JSON.stringify(r); };
 function indiceTempos(st){ const p = {}, a = {}, f = {};
@@ -6420,7 +6420,7 @@ function moverPara(id, destId){
 function marcarVisita(id, valor){
   buildLOC(); const w = LOC[id]; if (!w || !w.e) return;
   const novo = valor !== undefined ? valor : !w.s.feito;
-  snapshot(); w.s.feito = novo ? new Date().toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : null; w.s.fts = novo ? Date.now() : 0;
+  snapshot(); w.s.feito = novo ? new Date().toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : null; w.s.fts = novo ? Date.now() : 0; w.s.por = novo ? ((window.RC && RC.email) || '') : '';
   editRelato = novo ? id : (editRelato === id ? null : editRelato);
   changed(); toast(novo ? `${EST[id].nome} marcada como visitada. Registre as anotações da visita no quadro aberto.` : `Visita de ${EST[id].nome} desmarcada.`, true);
   if (novo){ const ta0 = lista.querySelector(`[data-relato="${id}"] textarea`); if (ta0) ta0.focus({preventScroll:true}); }
@@ -9177,8 +9177,12 @@ async function drvBase64(u){
   const b = await (await fetch(u)).blob();
   return await new Promise((ok, falha) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = falha; fr.readAsDataURL(b); });
 }
+/* Visitas herdadas: quando as contas foram separadas (19/11/2026, 16h), cada pessoa recebeu uma cópia do roteiro
+   comum, com as visitas de teste que havia nele. Essas não são da pessoa: ficam fora da planilha e do painel. */
+const CORTE_CONTAS = Date.parse('2026-11-19T16:00:00-03:00');
+const visitaHerdada = x => !x.s.por && x.t < CORTE_CONTAS;
 function drvLinhas(){
-  return ordemRealizada().map((x, i) => { const est = EST[x.s.id], d = new Date(x.t), p = ll(x.s.id);
+  return ordemRealizada().filter(x => !visitaHerdada(x)).map((x, i) => { const est = EST[x.s.id], d = new Date(x.t), p = ll(x.s.id);
     return [i + 1, d.toLocaleDateString('pt-BR'), d.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}), x.e.nome, est.nome, est.cod.join(' / '), estMun(est),
       x.s.sit ? SITUACOES[x.s.sit] : '', x.s.relato || '', x.s.nota || '', (x.s.fotos || []).length, +p[0].toFixed(6), +p[1].toFixed(6)]; });
 }
@@ -9214,7 +9218,8 @@ async function drvSincronizar(forcar, aviso){
   const passo = async (nome, f) => { try { await f(); } catch(e){ erros.push(`${nome}: ${e.message || e}`); falhou(nome, e.message || e); console.warn('Drive', nome, e); } };
   try {
     if (RC.leitura){ const t = await drvPost({tipo:'teste'}); if (!(t.versao >= 2)) throw new Error('atualize o script do Drive (nova versão do Codigo.gs) para salvar dados de outra pessoa'); }
-    const linhas = drvLinhas(), etapas = state.etapas.map(e => [e.nome, e.stops.length, e.stops.filter(s => s.feito).length]);
+    const linhas = drvLinhas(), herd = new Set(ordemRealizada().filter(visitaHerdada).map(x => x.s));
+    const etapas = state.etapas.map(e => [e.nome, e.stops.length, e.stops.filter(s => s.feito && !herd.has(s)).length, e.stops.map(s => EST[s.id] ? EST[s.id].cod.join(' / ') : s.id).join('|')]);
     /* 1) planilha das visitas, se mudou */
     const hp = drvHash(JSON.stringify(linhas) + JSON.stringify(etapas));
     if (forcar || hp !== drvLer('plan')) await passo('planilha', async () => { aviso && aviso('Atualizando a planilha…'); await drvPost({tipo:'planilha', linhas, etapas}); drvGravar('plan', hp); });

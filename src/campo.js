@@ -734,8 +734,12 @@ async function drvBase64(u){
   const b = await (await fetch(u)).blob();
   return await new Promise((ok, falha) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = falha; fr.readAsDataURL(b); });
 }
+/* Visitas herdadas: quando as contas foram separadas (19/11/2026, 16h), cada pessoa recebeu uma cópia do roteiro
+   comum, com as visitas de teste que havia nele. Essas não são da pessoa: ficam fora da planilha e do painel. */
+const CORTE_CONTAS = Date.parse('2026-11-19T16:00:00-03:00');
+const visitaHerdada = x => !x.s.por && x.t < CORTE_CONTAS;
 function drvLinhas(){
-  return ordemRealizada().map((x, i) => { const est = EST[x.s.id], d = new Date(x.t), p = ll(x.s.id);
+  return ordemRealizada().filter(x => !visitaHerdada(x)).map((x, i) => { const est = EST[x.s.id], d = new Date(x.t), p = ll(x.s.id);
     return [i + 1, d.toLocaleDateString('pt-BR'), d.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}), x.e.nome, est.nome, est.cod.join(' / '), estMun(est),
       x.s.sit ? SITUACOES[x.s.sit] : '', x.s.relato || '', x.s.nota || '', (x.s.fotos || []).length, +p[0].toFixed(6), +p[1].toFixed(6)]; });
 }
@@ -771,7 +775,8 @@ async function drvSincronizar(forcar, aviso){
   const passo = async (nome, f) => { try { await f(); } catch(e){ erros.push(`${nome}: ${e.message || e}`); falhou(nome, e.message || e); console.warn('Drive', nome, e); } };
   try {
     if (RC.leitura){ const t = await drvPost({tipo:'teste'}); if (!(t.versao >= 2)) throw new Error('atualize o script do Drive (nova versão do Codigo.gs) para salvar dados de outra pessoa'); }
-    const linhas = drvLinhas(), etapas = state.etapas.map(e => [e.nome, e.stops.length, e.stops.filter(s => s.feito).length]);
+    const linhas = drvLinhas(), herd = new Set(ordemRealizada().filter(visitaHerdada).map(x => x.s));
+    const etapas = state.etapas.map(e => [e.nome, e.stops.length, e.stops.filter(s => s.feito && !herd.has(s)).length, e.stops.map(s => EST[s.id] ? EST[s.id].cod.join(' / ') : s.id).join('|')]);
     /* 1) planilha das visitas, se mudou */
     const hp = drvHash(JSON.stringify(linhas) + JSON.stringify(etapas));
     if (forcar || hp !== drvLer('plan')) await passo('planilha', async () => { aviso && aviso('Atualizando a planilha…'); await drvPost({tipo:'planilha', linhas, etapas}); drvGravar('plan', hp); });
